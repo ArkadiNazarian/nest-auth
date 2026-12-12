@@ -5,10 +5,11 @@ import { Model } from 'mongoose';
 import { SignupDTO } from './dto/signup.js';
 import bcrypt from 'bcryptjs';
 import { SignInDTO } from './dto/signin.js';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class AuthenticationService {
-    constructor(@InjectModel(User.name) private UserModel: Model<User>) { }
+    constructor(@InjectModel(User.name) private UserModel: Model<User>, private readonly jwtService: JwtService) { }
 
     async signUp(data: SignupDTO) {
         const isUserExisted = await this.UserModel.findOne({
@@ -34,7 +35,7 @@ export class AuthenticationService {
     async signIn(data: SignInDTO) {
         const isUserExisted = await this.UserModel.findOne({
             email: data.email
-        })
+        }).select('+password')
 
         if (!isUserExisted) {
             throw new UnauthorizedException('User does not exist')
@@ -49,6 +50,13 @@ export class AuthenticationService {
             throw new UnauthorizedException('Invalid email or password')
         }
 
-        return true
+        const accessToken = await this.jwtService.signAsync({
+            _id: isUserExisted._id,
+            email: isUserExisted.email,
+            role: isUserExisted.role,
+
+        })
+
+        return accessToken
     }
 }
